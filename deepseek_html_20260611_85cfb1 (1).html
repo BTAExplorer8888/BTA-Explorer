@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BTA Chain Explorer - Native Blockchain Scanner</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0a0e27, #1a1f3a);
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+        .header {
+            background: rgba(10,14,39,0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(102,126,234,0.3);
+            padding: 1rem 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .header-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .logo-icon {
+            width: 40px; height: 40px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            color: white;
+        }
+        .logo h1 { font-size: 1.3rem; background: linear-gradient(135deg, #fff, #667eea); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .search-box {
+            flex: 1;
+            max-width: 500px;
+            display: flex;
+            gap: 0.5rem;
+        }
+        .search-box input {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(102,126,234,0.3);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 0.9rem;
+        }
+        .search-box button {
+            padding: 0.75rem 1.5rem;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            cursor: pointer;
+        }
+        .stats {
+            display: flex;
+            gap: 1.5rem;
+        }
+        .stats-item { text-align: center; }
+        .stats-label { font-size: 0.7rem; color: #9ca3af; }
+        .stats-value { font-size: 1rem; font-weight: bold; color: #22c55e; }
+        
+        .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        
+        /* Network Info Cards */
+        .network-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .info-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(102,126,234,0.2);
+            border-radius: 16px;
+            padding: 1rem;
+            text-align: center;
+        }
+        .info-card .label { font-size: 0.7rem; color: #9ca3af; }
+        .info-card .value { font-size: 1.2rem; font-weight: bold; color: #22c55e; margin-top: 0.25rem; }
+        
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid rgba(102,126,234,0.3);
+            padding-bottom: 0.5rem;
+        }
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: #9ca3af;
+            padding: 0.5rem 1.5rem;
+            cursor: pointer;
+            font-size: 0.9rem;
+            border-radius: 8px;
+        }
+        .tab-btn:hover, .tab-btn.active {
+            background: rgba(102,126,234,0.2);
+            color: #667eea;
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        /* Block Card */
+        .block-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(102,126,234,0.2);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            transition: all 0.2s;
+        }
+        .block-card:hover { background: rgba(255,255,255,0.05); }
+        .block-header {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            margin-bottom: 0.5rem;
+        }
+        .block-number { color: #22c55e; font-weight: bold; }
+        .block-hash { font-family: monospace; font-size: 0.7rem; color: #9ca3af; }
+        .transaction-item {
+            background: rgba(0,0,0,0.2);
+            padding: 0.5rem;
+            border-radius: 8px;
+            margin-top: 0.5rem;
+            font-size: 0.75rem;
+        }
+        
+        /* Transaction Table */
+        .tx-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .tx-table th, .tx-table td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid rgba(102,126,234,0.2);
+        }
+        .tx-table th { color: #9ca3af; font-weight: 500; font-size: 0.8rem; }
+        .tx-hash { font-family: monospace; font-size: 0.7rem; color: #667eea; }
+        
+        /* Address Page */
+        .address-info {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .balance-large { font-size: 2rem; font-weight: bold; color: #22c55e; }
+        
+        /* Smart Contract Section */
+        .contract-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+        }
+        .contract-code {
+            background: #0a0e27;
+            padding: 1rem;
+            border-radius: 12px;
+            font-family: monospace;
+            font-size: 0.7rem;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.65rem;
+            font-weight: 600;
+        }
+        .badge-verified { background: rgba(34,197,94,0.2); color: #22c55e; }
+        .badge-token { background: rgba(102,126,234,0.2); color: #667eea; }
+        
+        @media (max-width: 768px) {
+            .header-container { flex-direction: column; }
+            .stats { justify-content: center; }
+            .tx-table th, .tx-table td { font-size: 0.7rem; padding: 0.5rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-container">
+            <div class="logo">
+                <div class="logo-icon"><i class="fas fa-link"></i></div>
+                <h1>BTA Chain Explorer</h1>
+            </div>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search by Address / Tx Hash / Block...">
+                <button onclick="search()"><i class="fas fa-search"></i></button>
+            </div>
+            <div class="stats">
+                <div class="stats-item"><div class="stats-label">Block Height</div><div class="stats-value" id="blockHeight">0</div></div>
+                <div class="stats-item"><div class="stats-label">Transactions</div><div class="stats-value" id="totalTx">0</div></div>
+                <div class="stats-item"><div class="stats-label">Total Supply</div><div class="stats-value">20,000,000 BTA</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Network Stats -->
+        <div class="network-info">
+            <div class="info-card"><div class="label">Blockchain</div><div class="value">BTA Native Chain</div></div>
+            <div class="info-card"><div class="label">Consensus</div><div class="value">Proof-of-Work</div></div>
+            <div class="info-card"><div class="label">Block Time</div><div class="value">~60 seconds</div></div>
+            <div class="info-card"><div class="label">Transaction Fee</div><div class="value">0 BTA (FREE)</div></div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('blocks')"><i class="fas fa-cube"></i> Blocks</button>
+            <button class="tab-btn" onclick="showTab('transactions')"><i class="fas fa-list"></i> Transactions</button>
+            <button class="tab-btn" onclick="showTab('contracts')"><i class="fas fa-file-contract"></i> Smart Contracts</button>
+            <button class="tab-btn" onclick="showTab('tokens')"><i class="fas fa-coins"></i> Tokens</button>
+            <button class="tab-btn" onclick="showTab('network')"><i class="fas fa-server"></i> Network</button>
+        </div>
+
+        <!-- Blocks Tab -->
+        <div id="blocksTab" class="tab-content active">
+            <h3><i class="fas fa-cube"></i> Latest Blocks</h3>
+            <div id="blocksList"></div>
+        </div>
+
+        <!-- Transactions Tab -->
+        <div id="transactionsTab" class="tab-content">
+            <h3><i class="fas fa-list"></i> Latest Transactions</h3>
+            <div id="transactionsList"></div>
+        </div>
+
+        <!-- Smart Contracts Tab -->
+        <div id="contractsTab" class="tab-content">
+            <h3><i class="fas fa-file-contract"></i> Smart Contracts on BTA Chain</h3>
+            
+            <div class="contract-card">
+                <div><span class="badge badge-verified"><i class="fas fa-check-circle"></i> Verified</span> <span class="badge badge-token"><i class="fas fa-coins"></i> Token Contract</span></div>
+                <h4 style="margin-top: 0.5rem;">BTA Coin (BTA)</h4>
+                <div style="font-family: monospace; font-size: 0.8rem;">0x742d35Cc6634C0532925a3b844Bc9e7595f0BTA</div>
+                <div class="contract-code" style="margin-top: 1rem;">
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+contract BTAToken {
+    string public name = "BTA Coin";
+    string public symbol = "BTA";
+    uint8 public decimals = 18;
+    uint256 public totalSupply = 20000000 * 10**18;
+    
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+    
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event Approval(address indexed owner, address indexed spender, uint256 value);
+    
+    constructor() {
+        balanceOf[msg.sender] = totalSupply;
+        emit Transfer(address(0), msg.sender, totalSupply);
+    }
+    
+    function transfer(address to, uint256 value) external returns (bool) {
+        require(balanceOf[msg.sender] >= value, "Insufficient balance");
+        balanceOf[msg.sender] -= value;
+        balanceOf[to] += value;
+        emit Transfer(msg.sender, to, value);
+        return true;
+    }
+    
+    function approve(address spender, uint256 value) external returns (bool) {
+        allowance[msg.sender][spender] = value;
+        emit Approval(msg.sender, spender, value);
+        return true;
+    }
+    
+    function transferFrom(address from, address to, uint256 value) external returns (bool) {
+        require(balanceOf[from] >= value, "Insufficient balance");
+        require(allowance[from][msg.sender] >= value, "Allowance exceeded");
+        balanceOf[from] -= value;
+        balanceOf[to] += value;
+        allowance[from][msg.sender] -= value;
+        emit Transfer(from, to, value);
+        return true;
+    }
+}
+                </div>
+                <button class="btn" style="margin-top: 1rem; background: #22c55e;" onclick="copyContract()"><i class="fas fa-copy"></i> Copy Contract</button>
+            </div>
+
+            <div class="contract-card">
+                <h4>Staking Contract</h4>
+                <div style="font-family: monospace; font-size: 0.8rem;">0x742d35Cc6634C0532925a3b844Bc9e7595fSTAKE</div>
+                <div class="contract-code" style="margin-top: 1rem;">
+// BTA Staking Contract
+// Stake BTA to earn rewards
+// APY: 5.2% - 9.2% depending on lock period
+                </div>
+            </div>
+        </div>
+
+        <!-- Tokens Tab -->
+        <div id="tokensTab" class="tab-content">
+            <h3><i class="fas fa-coins"></i> Token List</h3>
+            <table class="tx-table" style="width: 100%;">
+                <thead>
+                    <tr><th>Token</th><th>Symbol</th><th>Total Supply</th><th>Contract Address</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><strong>BTA Coin</strong></td><td>BTA</td><td>20,000,000</td><td class="tx-hash">0x742d35Cc6634C0532925a3b844Bc9e7595f0BTA</td></tr>
+                    <tr><td><strong>BTA Staked</strong></td><td>stBTA</td><td>Variable</td><td class="tx-hash">0x742d35Cc6634C0532925a3b844Bc9e7595fSTAKE</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Network Tab -->
+        <div id="networkTab" class="tab-content">
+            <h3><i class="fas fa-server"></i> Network Information</h3>
+            <div class="address-info">
+                <p><strong>Network Name:</strong> BTA Native Chain</p>
+                <p><strong>Chain ID:</strong> 8888</p>
+                <p><strong>Currency Symbol:</strong> BTA</p>
+                <p><strong>RPC URL:</strong> https://rpc.bta.com</p>
+                <p><strong>Explorer URL:</strong> https://explorer.bta.com</p>
+                <p><strong>Consensus:</strong> Proof-of-Work (PoW)</p>
+                <p><strong>Block Time:</strong> ~60 seconds</p>
+                <p><strong>Total Supply:</strong> 20,000,000 BTA</p>
+                <p><strong>Transaction Fee:</strong> 0 BTA (FREE)</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== BTA CHAIN EXPLORER ====================
+        
+        // Load data from localStorage (sama dengan blockchain)
+        let blockchainData = {
+            chain: [],
+            totalMined: 0
+        };
+        
+        function loadBlockchainData() {
+            const savedChain = localStorage.getItem('bta_users');
+            const savedMining = localStorage.getItem('bta_mining_pool');
+            
+            if (savedChain) {
+                const users = JSON.parse(savedChain);
+                // Generate mock blocks based on users
+                blockchainData.chain = generateMockBlocks(users);
+            }
+            
+            if (savedMining) {
+                const mining = JSON.parse(savedMining);
+                blockchainData.totalMined = mining.totalMined || 0;
+            }
+            
+            updateDisplay();
+        }
+        
+        function generateMockBlocks(users) {
+            let blocks = [];
+            let totalTx = 0;
+            
+            // Genesis Block
+            blocks.push({
+                number: 0,
+                hash: '0x0000000000000000000000000000000000000000000000000000000000000000',
+                timestamp: new Date('2024-01-01').toLocaleString(),
+                transactions: 1,
+                miner: 'Genesis',
+                reward: 20000000
+            });
+            
+            // Generate recent blocks
+            for (let i = 1; i <= 25; i++) {
+                const timestamp = new Date();
+                timestamp.setHours(timestamp.getHours() - (25 - i));
+                
+                blocks.push({
+                    number: i,
+                    hash: CryptoJS.SHA256(`block${i}${timestamp}`).toString(),
+                    timestamp: timestamp.toLocaleString(),
+                    transactions: Math.floor(Math.random() * 5) + 1,
+                    miner: users[Math.floor(Math.random() * users.length)]?.username || 'Unknown Miner',
+                    reward: Math.random() * 2.5
+                });
+                totalTx += blocks[i].transactions;
+            }
+            
+            document.getElementById('blockHeight').innerHTML = blocks.length - 1;
+            document.getElementById('totalTx').innerHTML = totalTx;
+            
+            return blocks.reverse();
+        }
+        
+        function updateDisplay() {
+            // Update blocks list
+            const blocksDiv = document.getElementById('blocksList');
+            if (blocksDiv) {
+                blocksDiv.innerHTML = blockchainData.chain.map(block => `
+                    <div class="block-card">
+                        <div class="block-header">
+                            <span class="block-number"><i class="fas fa-cube"></i> Block #${block.number}</span>
+                            <span class="block-hash">${block.hash.substring(0, 30)}...</span>
+                        </div>
+                        <div><i class="fas fa-clock"></i> ${block.timestamp}</div>
+                        <div><i class="fas fa-exchange-alt"></i> ${block.transactions} transactions</div>
+                        <div><i class="fas fa-user"></i> Miner: ${block.miner}</div>
+                        <div><i class="fas fa-gift"></i> Reward: ${block.reward.toFixed(4)} BTA</div>
+                    </div>
+                `).join('');
+            }
+            
+            // Update transactions list
+            const txsDiv = document.getElementById('transactionsList');
+            if (txsDiv) {
+                // Generate mock transactions
+                const mockTxs = [];
+                for (let i = 0; i < 20; i++) {
+                    mockTxs.push({
+                        hash: CryptoJS.SHA256(`tx${i}${Date.now()}`).toString(),
+                        from: `BTA${CryptoJS.SHA256(`from${i}`).toString().substring(0, 20)}`,
+                        to: `BTA${CryptoJS.SHA256(`to${i}`).toString().substring(0, 20)}`,
+                        amount: (Math.random() * 100).toFixed(4),
+                        timestamp: new Date().toLocaleString()
+                    });
+                }
+                
+                txsDiv.innerHTML = `
+                    <table class="tx-table">
+                        <thead><tr><th>Tx Hash</th><th>From</th><th>To</th><th>Amount</th><th>Time</th></tr></thead>
+                        <tbody>
+                            ${mockTxs.map(tx => `
+                                <tr>
+                                    <td class="tx-hash">${tx.hash.substring(0, 20)}...</td>
+                                    <td class="tx-hash">${tx.from.substring(0, 20)}...</td>
+                                    <td class="tx-hash">${tx.to.substring(0, 20)}...</td>
+                                    <td>${tx.amount} BTA</td>
+                                    <td>${tx.timestamp}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            }
+        }
+        
+        function showTab(tab) {
+            document.getElementById('blocksTab').classList.remove('active');
+            document.getElementById('transactionsTab').classList.remove('active');
+            document.getElementById('contractsTab').classList.remove('active');
+            document.getElementById('tokensTab').classList.remove('active');
+            document.getElementById('networkTab').classList.remove('active');
+            document.getElementById(`${tab}Tab`).classList.add('active');
+            
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+        
+        function search() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (!query) return;
+            
+            if (query.toLowerCase().startsWith('bta')) {
+                showAlert(`Showing address: ${query}`, 'info');
+                showTab('transactions');
+            } else if (query.toLowerCase().startsWith('0x')) {
+                showAlert(`Showing contract: ${query}`, 'info');
+                showTab('contracts');
+            } else if (!isNaN(parseInt(query))) {
+                showAlert(`Showing block #${query}`, 'info');
+                showTab('blocks');
+            } else {
+                showAlert(`Search results for: ${query}`, 'info');
+            }
+        }
+        
+        function copyContract() {
+            const contractCode = document.querySelector('.contract-code').innerText;
+            navigator.clipboard.writeText(contractCode);
+            showAlert('Contract copied to clipboard!', 'success');
+        }
+        
+        function showAlert(msg, type) {
+            const alertDiv = document.createElement('div');
+            alertDiv.style.cssText = 'position:fixed;bottom:20px;right:20px;padding:1rem;border-radius:10px;z-index:9999;animation:slideIn 0.3s ease;';
+            alertDiv.style.background = type === 'success' ? 'rgba(34,197,94,0.2)' : 'rgba(102,126,234,0.2)';
+            alertDiv.style.border = type === 'success' ? '1px solid #22c55e' : '1px solid #667eea';
+            alertDiv.style.color = type === 'success' ? '#22c55e' : '#667eea';
+            alertDiv.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-info-circle'}"></i> ${msg}`;
+            document.body.appendChild(alertDiv);
+            setTimeout(() => alertDiv.remove(), 3000);
+        }
+        
+        loadBlockchainData();
+        
+        // Global functions
+        window.showTab = showTab;
+        window.search = search;
+        window.copyContract = copyContract;
+    </script>
+</body>
+</html>
